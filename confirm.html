@@ -55,9 +55,14 @@
 <script>
   // 从 URL 参数中读取 repo 信息
   // 格式：confirm.html?repo=owner/repo-name
+  
   function getRepo() {
     const params = new URLSearchParams(window.location.search);
     return params.get('repo') || '';
+  }
+  function getToken() {
+    const params = new URLSearchParams(window.location.search);
+    return params.get('token') || '';
   }
 
   async function doConfirm() {
@@ -80,10 +85,9 @@
       const res = await fetch(url, {
         method: 'POST',
         headers: {
-          'Accept':       'application/vnd.github+json',
-          'Content-Type': 'application/json',
-          // 注意：此处不需要 token，workflow_dispatch 通过公开 API 触发
-          // 如需鉴权，可在 URL 参数中传入 PAT（仅个人使用，注意安全）
+          'Accept':        'application/vnd.github+json',
+          'Content-Type':  'application/json',
+          'Authorization': `Bearer ${getToken()}`,
         },
         body: JSON.stringify({ ref: 'main', inputs: { action: 'confirm' } }),
       });
