@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>系统确认</title>
+  <style>
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+      margin: 0;
+      background: #f5f5f5;
+    }
+    .card {
+      background: white;
+      border-radius: 12px;
+      padding: 40px;
+      max-width: 420px;
+      width: 90%;
+      text-align: center;
+      box-shadow: 0 2px 20px rgba(0,0,0,0.1);
+    }
+    .icon { font-size: 48px; margin-bottom: 16px; }
+    h1 { font-size: 22px; color: #1a1a1a; margin: 0 0 12px; }
+    p  { color: #666; line-height: 1.6; margin: 0 0 24px; }
+    button {
+      background: #2563eb;
+      color: white;
+      border: none;
+      border-radius: 8px;
+      padding: 12px 32px;
+      font-size: 16px;
+      cursor: pointer;
+      width: 100%;
+    }
+    button:hover { background: #1d4ed8; }
+    button:disabled { background: #9ca3af; cursor: not-allowed; }
+    .success { color: #16a34a; font-weight: 600; }
+    .error   { color: #dc2626; }
+    #status  { margin-top: 16px; min-height: 24px; }
+  </style>
+</head>
+<body>
+<div class="card">
+  <div class="icon" id="icon">🛡️</div>
+  <h1 id="title">系统确认</h1>
+  <p id="desc">点击下方按钮，告诉系统你一切安好。</p>
+  <button id="btn" onclick="doConfirm()">确认一切安好</button>
+  <div id="status"></div>
+</div>
+
+<script>
+  // 从 URL 参数中读取 repo 信息
+  // 格式：confirm.html?repo=owner/repo-name
+  function getRepo() {
+    const params = new URLSearchParams(window.location.search);
+    return params.get('repo') || '';
+  }
+
+  async function doConfirm() {
+    const btn    = document.getElementById('btn');
+    const status = document.getElementById('status');
+    const repo   = getRepo();
+
+    if (!repo) {
+      status.innerHTML = '<span class="error">配置错误：未找到仓库信息。</span>';
+      return;
+    }
+
+    btn.disabled    = true;
+    btn.textContent = '确认中…';
+    status.textContent = '';
+
+    try {
+      // 触发 GitHub Actions workflow_dispatch
+      const url = `https://api.github.com/repos/${repo}/actions/workflows/webhook.yml/dispatches`;
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: {
+          'Accept':       'application/vnd.github+json',
+          'Content-Type': 'application/json',
+          // 注意：此处不需要 token，workflow_dispatch 通过公开 API 触发
+          // 如需鉴权，可在 URL 参数中传入 PAT（仅个人使用，注意安全）
+        },
+        body: JSON.stringify({ ref: 'main', inputs: { action: 'confirm' } }),
+      });
+
+      if (res.status === 204 || res.ok) {
+        document.getElementById('icon').textContent  = '✅';
+        document.getElementById('title').textContent = '确认成功';
+        document.getElementById('desc').textContent  =
+          '系统已收到你的确认，感谢你的守护。';
+        btn.style.display = 'none';
+        status.innerHTML  =
+          '<span class="success">确认成功，系统已收到，感谢你的守护。</span>';
+      } else {
+        throw new Error(`HTTP ${res.status}`);
+      }
+    } catch (e) {
+      btn.disabled    = false;
+      btn.textContent = '重试';
+      status.innerHTML =
+        `<span class="error">触发失败（${e.message}），请重试或联系管理员。</span>`;
+    }
+  }
+</script>
+</body>
+</html>
